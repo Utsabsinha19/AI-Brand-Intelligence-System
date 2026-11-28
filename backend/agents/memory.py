@@ -1,3 +1,4 @@
+import hashlib
 import time
 import math
 import logging
@@ -8,24 +9,38 @@ from backend.api.schemas import EpisodicMemoryItem, MemoryQueryResultItem
 
 logger = logging.getLogger("agents.memory")
 
+
+def _blake_index(token: str, dim: int) -> int:
+    """Deterministic cross-process feature hashing using BLAKE2b."""
+    digest = hashlib.blake2b(token.encode("utf-8"), digest_size=4).digest()
+    return int.from_bytes(digest, "little") % dim
+
+
 def _compute_text_embedding(text: str, dim: int = 64) -> List[float]:
     """
-    Computes a deterministic, normalized term-frequency feature vector for semantic similarity.
-    Fully local, sub-1ms execution with zero external network dependency.
+    Computes a deterministic, cross-process L2-normalized feature vector using
+    BLAKE2b feature hashing over unigrams, bigrams, and char 3-grams.
     """
     if not text:
         return [0.0] * dim
 
-    words = [w.strip().lower() for w in text.split() if len(w.strip()) > 1]
-    vec = [0.0] * dim
-    for word in words:
-        # Dual-hash projection across dimension space
-        h1 = hash(word) % dim
-        h2 = hash(word[::-1]) % dim
-        vec[h1] += 1.0
-        vec[h2] += 0.5
+    tokens = [w.strip(".,!?;:\"'()").lower() for w in text.split() if len(w.strip(".,!?;:\"'()")) > 1]
+    if not tokens:
+        return [0.0] * dim
 
-    # Euclidean L2 Normalization
+    vec = [0.0] * dim
+
+    # 1. Unigrams (primary semantic signal)
+    for tok in tokens:
+        vec[_blake_index(f"u:{tok}", dim)] += 1.0
+        if len(tok) >= 4:
+            for i in range(len(tok) - 2):
+                vec[_blake_index(f"c:{tok[i:i+3]}", dim)] += 0.25
+
+    # 2. Bigrams for phrase-level context
+    for i in range(len(tokens) - 1):
+        vec[_blake_index(f"b:{tokens[i]}_{tokens[i+1]}", dim)] += 0.35
+
     norm = math.sqrt(sum(x * x for x in vec))
     if norm > 0:
         vec = [round(x / norm, 5) for x in vec]

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Query
 from typing import Dict, Any, List
 from backend.storage.redis_client import get_metrics_cache
 from backend.storage.clickhouse_client import get_clickhouse_storage
+from backend.ml.diagnostics import get_ml_diagnostics
 
 router = APIRouter(prefix="/api/v1/metrics", tags=["Real-Time Metrics"])
 
@@ -31,3 +32,11 @@ async def get_health_status() -> Dict[str, Any]:
         "service": "BrandSynapse Real-Time Streaming Gateway",
         "version": "2.0.0"
     }
+
+@router.get("/ml-diagnostics")
+async def get_ml_model_diagnostics() -> Dict[str, Any]:
+    """
+    Returns live ML inference latency percentiles (P50/P95/P99),
+    confidence calibration, and class-distribution drift status.
+    """
+    return get_ml_diagnostics().get_summary()
