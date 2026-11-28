@@ -8,10 +8,12 @@ import {
   NeuromorphicInferResponse,
   PlanetaryMacroResponse,
   RevenueAtRiskBreakdown,
+  SaaSUsage,
   SwarmStatusResponse,
   SyntheticSwarmResponse,
 } from './api/client';
 import { CommandDrawer } from './components/CommandDrawer';
+import { SaaSModal } from './components/SaaSModal';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { ThreeCanvas } from './components/ThreeCanvas';
 import { TopBar } from './components/TopBar';
@@ -28,6 +30,9 @@ export default function App() {
   const [wsConnected, setWsConnected] = useState(false);
   const [fps, setFps] = useState(60);
   const [frameMs, setFrameMs] = useState(16.6);
+  const [activeTenantId, setActiveTenantId] = useState('tenant_enterprise_01');
+  const [saasUsage, setSaasUsage] = useState<SaaSUsage | null>(null);
+  const [saasOpen, setSaasOpen] = useState(false);
 
   const [hoverNode, setHoverNode] = useState<NodeTooltipInfo | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -50,20 +55,22 @@ export default function App() {
 
   const refreshTelemetry = useCallback(async () => {
     try {
-      const [health, live, status, hitl] = await Promise.all([
+      const [health, live, status, hitl, usage] = await Promise.all([
         api.getHealth(),
-        api.getLiveMetrics().catch(() => null),
+        api.getLiveMetrics(activeTenantId).catch(() => null),
         api.getSwarmStatus().catch(() => null),
         api.getPendingHITL().catch(() => []),
+        api.getTenantUsage(activeTenantId).catch(() => null),
       ]);
       setApiOnline(health?.status === 'healthy');
       if (live) setMetrics(live);
       if (status) setSwarmStatus(status);
+      if (usage) setSaasUsage(usage);
       setHitlQueue(Array.isArray(hitl) ? hitl : []);
     } catch {
       setApiOnline(false);
     }
-  }, []);
+  }, [activeTenantId]);
 
   // Initial load + periodic refresh
   useEffect(() => {
@@ -109,9 +116,10 @@ export default function App() {
   const handleDispatchSwarm = async (text: string) => {
     setSwarmLoading(true);
     try {
-      const res = await api.executeSwarm({ raw_text: text });
+      const res = await api.executeSwarm({ tenant_id: activeTenantId, raw_text: text });
       setSwarmResult(res);
       setPulseSignal((s) => s + 1);
+      api.meterTenantEvent(activeTenantId, 1).then(setSaasUsage).catch(() => {});
       await refreshTelemetry();
     } catch (err) {
       console.error('Swarm dispatch error:', err);
@@ -230,6 +238,9 @@ export default function App() {
           onToggleHud={() => setHudVisible((v) => !v)}
           fps={fps}
           frameMs={frameMs}
+          workspaceName={saasUsage?.workspace_name || 'Acme Global Retail'}
+          tierLabel={(saasUsage?.tier || 'enterprise').toUpperCase()}
+          onOpenSaaS={() => setSaasOpen(true)}
         />
 
         {hudVisible && (
@@ -294,6 +305,15 @@ export default function App() {
           </div>
         </footer>
       </div>
+
+      <SaaSModal
+        isOpen={saasOpen}
+        onClose={() => setSaasOpen(false)}
+        activeTenantId={activeTenantId}
+        onSelectTenant={(tid) => setActiveTenantId(tid)}
+        usage={saasUsage}
+        onUsageUpdated={setSaasUsage}
+      />
     </div>
   );
 }

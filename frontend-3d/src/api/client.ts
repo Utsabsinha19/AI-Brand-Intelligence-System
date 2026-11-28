@@ -140,6 +140,41 @@ export interface RevenueAtRiskBreakdown {
   }>;
 }
 
+export interface SaaSWorkspace {
+  tenant_id: string;
+  name: string;
+  tier: string;
+  role: string;
+  owner_email: string;
+  events_used_month: number;
+  active_seats: number;
+}
+
+export interface SaaSUsage {
+  tenant_id: string;
+  workspace_name: string;
+  tier: string;
+  plan_name: string;
+  price_monthly_usd: number;
+  events_used_month: number;
+  monthly_event_quota: number;
+  quota_utilization_pct: number;
+  rpm_limit: number;
+  active_seats: number;
+  max_seats: number;
+  features: string[];
+}
+
+export interface SaaSAPIKey {
+  key_id: string;
+  tenant_id: string;
+  label: string;
+  prefix: string;
+  scopes: string[];
+  created_at: number;
+  revoked: boolean;
+}
+
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     headers: {
@@ -210,4 +245,38 @@ export const api = {
         custom_sample_size: sampleSize,
       }),
     }),
+
+  // SaaS Multi-Tenant Control Plane
+  listWorkspaces: () => fetchJson<SaaSWorkspace[]>('/api/v1/saas/workspaces'),
+  createWorkspace: (name: string, ownerEmail: string, tier = 'pro') =>
+    fetchJson<SaaSWorkspace>('/api/v1/saas/workspaces', {
+      method: 'POST',
+      body: JSON.stringify({ name, owner_email: ownerEmail, tier }),
+    }),
+  getTenantUsage: (tenantId: string) =>
+    fetchJson<SaaSUsage>(`/api/v1/saas/workspaces/${encodeURIComponent(tenantId)}/usage`),
+  meterTenantEvent: (tenantId: string, count = 1) =>
+    fetchJson<SaaSUsage>(`/api/v1/saas/workspaces/${encodeURIComponent(tenantId)}/meter?count=${count}`, {
+      method: 'POST',
+    }),
+  upgradeTenantTier: (tenantId: string, tier: string) =>
+    fetchJson<SaaSUsage>(`/api/v1/saas/workspaces/${encodeURIComponent(tenantId)}/upgrade`, {
+      method: 'POST',
+      body: JSON.stringify({ tier }),
+    }),
+  listApiKeys: (tenantId: string) =>
+    fetchJson<SaaSAPIKey[]>(`/api/v1/saas/workspaces/${encodeURIComponent(tenantId)}/keys`),
+  createApiKey: (tenantId: string, label: string) =>
+    fetchJson<{ key: SaaSAPIKey; plaintext_secret: string }>(
+      `/api/v1/saas/workspaces/${encodeURIComponent(tenantId)}/keys`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ label }),
+      }
+    ),
+  revokeApiKey: (tenantId: string, keyId: string) =>
+    fetchJson<{ status: string }>(
+      `/api/v1/saas/workspaces/${encodeURIComponent(tenantId)}/keys/${encodeURIComponent(keyId)}`,
+      { method: 'DELETE' }
+    ),
 };

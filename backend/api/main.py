@@ -14,6 +14,7 @@ from backend.api.routes.v6_innovation import router as v6_router
 from backend.api.routes.v7_agents import router as v7_router
 from backend.api.routes.v9_frontier import router as v9_router
 from backend.api.routes.v10_frontier import router as v10_router
+from backend.api.routes.saas import router as saas_router
 from backend.stream.consumer_worker import StreamConsumerWorker
 
 worker_instance: StreamConsumerWorker = None
@@ -71,6 +72,7 @@ app.include_router(v6_router, prefix="/api/v1")
 app.include_router(v7_router, prefix="/api/v1")
 app.include_router(v9_router, prefix="/api/v1")
 app.include_router(v10_router, prefix="/api/v1")
+app.include_router(saas_router, prefix="/api/v1")
 
 @app.get("/")
 async def root():

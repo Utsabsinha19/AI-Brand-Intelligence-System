@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Activity,
+  Building2,
   Cpu,
   Eye,
   EyeOff,
@@ -24,6 +25,9 @@ interface TopBarProps {
   onToggleHud: () => void;
   fps?: number;
   frameMs?: number;
+  workspaceName?: string;
+  tierLabel?: string;
+  onOpenSaaS?: () => void;
 }
 
 const MODES: Array<{ id: SceneMode; label: string; badge: string; icon: React.ReactNode }> = [
@@ -45,6 +49,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleHud,
   fps = 60,
   frameMs = 16.6,
+  workspaceName = 'Acme Global Retail',
+  tierLabel = 'ENTERPRISE',
+  onOpenSaaS,
 }) => {
   return (
     <header
@@ -201,6 +208,24 @@ export const TopBar: React.FC<TopBarProps> = ({
           borderRadius: 14,
         }}
       >
+        {onOpenSaaS && (
+          <button
+            className="btn-ghost"
+            onClick={onOpenSaaS}
+            style={{
+              borderColor: 'rgba(129,140,248,0.45)',
+              color: '#e0e7ff',
+              background: 'rgba(99,102,241,0.16)',
+            }}
+            title="SaaS Workspace, Billing & API Keys"
+          >
+            <Building2 size={13} color="#818cf8" />
+            <span>{workspaceName}</span>
+            <span className="font-mono" style={{ fontSize: 9.5, color: '#34d399' }}>
+              {tierLabel}
+            </span>
+          </button>
+        )}
         <button
           className="btn-ghost"
           onClick={onToggleAutoRotate}
