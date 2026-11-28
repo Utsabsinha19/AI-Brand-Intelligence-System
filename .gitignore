@@ -1,0 +1,25 @@
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+temp_report.pdf
+
+# Node & 3D Frontend Build
+frontend-3d/node_modules/
+frontend-3d/dist/
+npm-debug.log*
+
+# Vercel & Environment
+.vercel/
+.env
+.env.local
+.env.*.local
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,122 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fastapi-ingestion-gateway
+  namespace: brandsynapse-ingress
+  labels:
+    app: fastapi-ingestion-gateway
+    platform: brandsynapse
+    tier: api-gateway
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: fastapi-ingestion-gateway
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 2
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: fastapi-ingestion-gateway
+        platform: brandsynapse
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8000"
+    spec:
+      containers:
+      - name: gateway
+        image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/brandsynapse/api-gateway:v5.0.0
+        command: ["python", "-m", "uvicorn", "backend.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+        ports:
+        - containerPort: 8000
+          name: http
+        envFrom:
+        - secretRef:
+            name: brandsynapse-prod-secrets
+        - configMapRef:
+            name: brandsynapse-prod-config
+        resources:
+          requests:
+            cpu: "1000m"
+            memory: "2Gi"
+          limits:
+            cpu: "2000m"
+            memory: "4Gi"
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: true
+          runAsUser: 10001
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fastapi-ingestion-gateway-svc
+  namespace: brandsynapse-ingress
+  labels:
+    app: fastapi-ingestion-gateway
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  selector:
+    app: fastapi-ingestion-gateway
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: brandsynapse-api-ingress
+  namespace: brandsynapse-ingress
+  annotations:
+    kubernetes.io/ingress.class: "alb"
+    alb.ingress.kubernetes.io/scheme: "internet-facing"
+    alb.ingress.kubernetes.io/target-type: "ip"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: "ELBSecurityPolicy-TLS13-1-2-2021-06"
+    alb.ingress.kubernetes.io/healthcheck-path: "/healthz"
+spec:
+  tls:
+  - hosts:
+    - "api.brandsynapse.io"
+    secretName: brandsynapse-tls-cert
+  rules:
+  - host: "api.brandsynapse.io"
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: fastapi-ingestion-gateway-svc
+            port:
+              number: 80
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fastapi-gateway-pdb
+  namespace: brandsynapse-ingress
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: fastapi-ingestion-gateway

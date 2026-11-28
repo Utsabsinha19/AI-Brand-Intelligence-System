@@ -1,0 +1,76 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: brandsynapse-prometheus-alerts
+  namespace: brandsynapse-system
+  labels:
+    role: alert-rules
+    app.kubernetes.io/name: brandsynapse
+    prometheus: k8s
+spec:
+  groups:
+  - name: brandsynapse.alerts
+    rules:
+    - alert: BrandsynapseHighQueueLag
+      expr: brandsynapse_queue_lag_messages > 10000
+      for: 3m
+      labels:
+        severity: critical
+        team: sre-core
+      annotations:
+        summary: "BrandSynapse stream backlog exceeded threshold (10k msgs)"
+        description: "Stream {{ $labels.stream_name }} has {{ $value }} unprocessed messages for > 3 minutes. Consumer worker autoscaling may be throttled."
+        runbook_url: "https://wiki.brandsynapse.io/runbooks/high-queue-lag"
+
+    - alert: BrandsynapseHighNlpLatency
+      expr: histogram_quantile(0.95, sum(rate(brandsynapse_nlp_latency_seconds_bucket[5m])) by (le)) > 0.250
+      for: 5m
+      labels:
+        severity: warning
+        team: nlp-platform
+      annotations:
+        summary: "P95 NLP model latency exceeded 250ms SLA"
+        description: "P95 latency is currently {{ $value }}s across model tiers. Check ONNX runtime worker CPU allocation."
+        runbook_url: "https://wiki.brandsynapse.io/runbooks/nlp-latency-spike"
+
+    - alert: BrandsynapseClickHouseIngestionOutage
+      expr: rate(brandsynapse_dlq_events_total[5m]) > 5
+      for: 2m
+      labels:
+        severity: critical
+        team: sre-core
+      annotations:
+        summary: "High volume of messages routing to Dead Letter Queue (DLQ)"
+        description: "DLQ routing rate is {{ $value }} events/sec. ClickHouse batch inserts or storage connection may have failed."
+        runbook_url: "https://wiki.brandsynapse.io/runbooks/clickhouse-ingestion-outage"
+
+    - alert: BrandsynapseDlqBacklogGrowing
+      expr: brandsynapse_dlq_events_total > 50
+      for: 5m
+      labels:
+        severity: warning
+        team: sre-core
+      annotations:
+        summary: "Dead Letter Queue holds un-replayed messages"
+        description: "DLQ count is {{ $value }}. Replay utility must be triggered post-recovery."
+        runbook_url: "https://wiki.brandsynapse.io/runbooks/replay-dlq"
+
+    - alert: BrandsynapseZeroActiveWebsockets
+      expr: sum(brandsynapse_active_websocket_connections) == 0
+      for: 15m
+      labels:
+        severity: info
+        team: frontend-operations
+      annotations:
+        summary: "Zero active WebSocket client connections across all tenants"
+        description: "No real-time dashboard subscriptions detected for 15 minutes."
+
+    - alert: BrandsynapseWorkerPodCrashLoop
+      expr: rate(kube_pod_container_status_restarts_total{namespace="brandsynapse-core", container="worker"}[10m]) * 60 > 1
+      for: 5m
+      labels:
+        severity: critical
+        team: sre-core
+      annotations:
+        summary: "NLP consumer worker pods are restarting repeatedly"
+        description: "Pods in namespace brandsynapse-core are failing liveness checks or running out of memory."

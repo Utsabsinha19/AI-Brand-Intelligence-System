@@ -1,9 +1,13 @@
-text
-"Nike shoes are amazing and comfortable"
-"Samsung battery drains too fast"
-"Apple camera quality is outstanding"
-"Delivery service was terrible and late"
-"I love the product quality"
-"Refund process is very slow"
-"The laptop performance is excellent"
-"Customer support is horrible"
+text,channel,customer_tier
+"Nike shoes are amazing and comfortable. The build quality is top notch!",Amazon Reviews,VIP
+"Samsung battery drains too fast and gets hot while charging.",Google Play,Standard
+"Apple camera quality is outstanding and the photo resolution is super crisp.",Shopify Store,VIP
+"Delivery service was terrible and arrived 5 days late. Package was damaged.",Zendesk,Standard
+"I love the product quality, but the price is too high for what you get.",Twitter / X,Standard
+"Refund process is very slow. I was double charged and need my refund immediately!",Zendesk,VIP
+"The laptop performance is excellent and boots up in seconds.",Reddit,Standard
+"Customer support is horrible, the agent was rude and hung up on me.",ServiceNow,Enterprise
+"I am canceling my subscription and switching to your competitor because of continuous bugs!",Zendesk,VIP
+"The mobile app crashes every time I try to checkout on the website.",App Store,Standard
+"Please add dark mode support in the next update, would be a great feature!",Discourse,Standard
+"Contact me at support-escalation@client.com or call +1-555-839-2019 regarding my missing order.",Zendesk,Enterprise

@@ -1,0 +1,107 @@
+name: Production Deployment Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  security-and-lint:
+    name: Security Audits & Code Quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Linting & Security Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8 pytest bandit safety prometheus_client -r requirements.txt
+
+      - name: Static Security Analysis (Bandit)
+        run: bandit -r backend/ -ll -ii
+
+      - name: Dependency Vulnerability Check (Safety)
+        run: safety check || true
+
+      - name: Code Quality & PEP8 Linter (Flake8)
+        run: flake8 backend/ tests/ --max-line-length=120 --ignore=E203,W503 --exclude=.venv,__pycache__
+
+      - name: Run Unit & Integration Test Suite
+        run: pytest tests/ -v --maxfail=1 --disable-warnings
+
+  build-and-push:
+    name: Build & Push Container Image
+    needs: security-and-lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, Tag & Push Docker Image to ECR
+        run: |
+          IMAGE_TAG=${GITHUB_REF#refs/tags/}
+          REGISTRY=${{ steps.login-ecr.outputs.registry }}
+          docker build -t $REGISTRY/brandsynapse/nlp-worker:$IMAGE_TAG -t $REGISTRY/brandsynapse/nlp-worker:latest .
+          docker push $REGISTRY/brandsynapse/nlp-worker:$IMAGE_TAG
+          docker push $REGISTRY/brandsynapse/nlp-worker:latest
+
+  deploy-eks:
+    name: Zero-Downtime Rollout to EKS
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Codebase
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Configure Kubeconfig for Production EKS
+        run: |
+          aws eks update-kubeconfig --region us-east-1 --name brandsynapse-prod-eks
+
+      - name: Apply ConfigMaps & Secrets
+        run: |
+          kubectl apply -f k8s/configmap-secrets.yaml
+
+      - name: Rolling Deployment - NLP Consumer Worker
+        run: |
+          REGISTRY=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
+          TAG=${GITHUB_REF#refs/tags/}
+          kubectl set image deployment/nlp-consumer-worker worker=$REGISTRY/brandsynapse/nlp-worker:$TAG -n brandsynapse-core
+          kubectl rollout status deployment/nlp-consumer-worker -n brandsynapse-core --timeout=300s
+
+      - name: Rolling Deployment - API Gateway
+        run: |
+          REGISTRY=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
+          TAG=${GITHUB_REF#refs/tags/}
+          kubectl set image deployment/api-gateway gateway=$REGISTRY/brandsynapse/api-gateway:$TAG -n brandsynapse-ingress
+          kubectl rollout status deployment/api-gateway -n brandsynapse-ingress --timeout=300s
+
+      - name: Verify Cluster Ingress & Health Checks
+        run: |
+          kubectl get pods -n brandsynapse-core
+          kubectl get pods -n brandsynapse-ingress
+          kubectl get hpa -n brandsynapse-core

@@ -1,7 +1,5 @@
 pandas
 numpy
-streamlit
-plotly
 nltk
 textblob
 vaderSentiment
@@ -9,3 +7,12 @@ gensim
 scikit-learn
 wordcloud
 matplotlib
+fpdf
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+websockets
+httpx
+prometheus_client
+pyyaml

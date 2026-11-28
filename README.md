@@ -84,8 +84,8 @@ Example:
 
 ---
 
-## Interactive Dashboard
-Built with Streamlit and Plotly for real-time visualization of:
+## Interactive 3D Dashboard
+Built with React, TypeScript, and Three.js (WebGL) for real-time 3D visualization of:
 
 - sentiment distribution
 - detected topics
@@ -112,9 +112,10 @@ Built with Streamlit and Plotly for real-time visualization of:
 - Pandas
 - NumPy
 
-## Visualization
-- Plotly
-- Streamlit
+## Visualization & 3D Frontend
+- Three.js (WebGL)
+- React & TypeScript
+- Vite
 - Matplotlib
 
 ---

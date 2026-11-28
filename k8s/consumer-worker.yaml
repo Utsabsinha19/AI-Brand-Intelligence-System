@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nlp-consumer-worker
+  namespace: brandsynapse-core
+  labels:
+    app: nlp-consumer-worker
+    platform: brandsynapse
+    tier: stream-nlp
+spec:
+  replicas: 6
+  selector:
+    matchLabels:
+      app: nlp-consumer-worker
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 2
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: nlp-consumer-worker
+        platform: brandsynapse
+        role: nlp-worker
+    spec:
+      nodeSelector:
+        role: nlp-worker
+      containers:
+      - name: worker
+        image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/brandsynapse/nlp-worker:v5.0.0
+        command: ["python", "-m", "backend.stream.consumer_worker"]
+        envFrom:
+        - secretRef:
+            name: brandsynapse-prod-secrets
+        - configMapRef:
+            name: brandsynapse-prod-config
+        resources:
+          requests:
+            cpu: "2000m"
+            memory: "4Gi"
+          limits:
+            cpu: "4000m"
+            memory: "8Gi"
+        livenessProbe:
+          exec:
+            command: ["python", "-c", "import os; assert os.path.exists('/tmp/worker_healthy')"]
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: true
+          runAsUser: 10001
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nlp-consumer-worker-hpa
+  namespace: brandsynapse-core
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: nlp-consumer-worker
+  minReplicas: 4
+  maxReplicas: 30
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: External
+    external:
+      metric:
+        name: redis_stream_unconsumed_messages
+      target:
+        type: AverageValue
+        averageValue: "500"
