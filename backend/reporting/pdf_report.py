@@ -1,4 +1,6 @@
 from datetime import datetime
+import os
+import tempfile
 from fpdf import FPDF
 
 
@@ -75,8 +77,9 @@ def generate_pdf_report(results):
                    f"(Emails: {audit.get('emails', 0)}, Phones: {audit.get('phones', 0)}, "
                    f"Cards: {audit.get('cards', 0)}, IPs: {audit.get('ips', 0)})", ln=True)
 
-    # Output to temp file
-    pdf.output("temp_report.pdf")
-    with open("temp_report.pdf", "rb") as f:
+    # Output to temp file (writable /tmp on Vercel serverless)
+    out_path = os.path.join(tempfile.gettempdir(), "temp_report.pdf") if os.getenv("VERCEL") else "temp_report.pdf"
+    pdf.output(out_path)
+    with open(out_path, "rb") as f:
         pdf_bytes = f.read()
     return pdf_bytes

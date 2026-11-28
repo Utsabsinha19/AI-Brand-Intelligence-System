@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  cacheDir: process.env.VERCEL ? '/tmp/.vite' : 'node_modules/.vite',
   server: {
     port: 5173,
     proxy: {

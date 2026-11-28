@@ -1,7 +1,14 @@
 import re
 from nltk.corpus import stopwords
 
-stop_words = set(stopwords.words('english'))
+try:
+    stop_words = set(stopwords.words('english'))
+except LookupError:
+    stop_words = {
+        "a", "an", "and", "are", "as", "at", "be", "by", "for", "from",
+        "has", "he", "in", "is", "it", "its", "of", "on", "that", "the",
+        "to", "was", "were", "will", "with", "i", "me", "my", "we", "you",
+    }
 
 def clean_text(text):
 
